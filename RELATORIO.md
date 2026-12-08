@@ -18,14 +18,6 @@ Foram implementadas todas as funcionalidades pedidas (3.1 a 3.6) e o bônus (3.7
 | `ranking` | Merge Sort |
 | API de linha de comando | `process.argv`, com `--json`, `ajuda` e códigos de saída |
 
-Todas as estruturas foram feitas por mim. Não uso `Map`, `Set`, `WeakMap`, objeto como dicionário, `Array.prototype.sort()` nem bibliotecas externas. Os arquivos CSV e a `aedlib.js` não foram alterados.
-
-Algumas decisões onde o enunciado deixa margem:
-
-- Comunidades: cada componente conexo é uma comunidade, inclusive o usuário sem nenhuma conexão (tamanho 1). A saída mostra o total (76), quantas têm 2 ou mais usuários (18) e quantos usuários estão isolados (58).
-- Desempates: no `sugerir` e no `top-seguidos`, vale a ordem alfabética do `@usuario`. No `top-curtidos`, vale o menor id do post.
-- Datas invertidas em `posts-entre`: as datas são trocadas e a saída avisa isso.
-- O usuário `@ana_silva` dos exemplos do enunciado não existe nos dados, então os exemplos usam outros usuários, como `@henrique_nascimento`.
 
 ## 2. Organização do código
 
@@ -42,23 +34,21 @@ Pasta `js/`:
 - `estruturas/arvoreAVL.js`: classes `NoAVL` e `ArvoreAVL` (rotações e busca por intervalo).
 - `estruturas/ordenador.js`: classe `OrdenadorMergeSort`.
 
-Separação entre estruturas e interface: as classes de `estruturas/` não sabem nada de usuários, posts, terminal ou JSON. A `RedeSocial` usa essas estruturas e devolve dados simples. Só o `cli.js` lê argumentos e decide o formato da saída. Assim, mudar a interface não exige mexer nas estruturas. O caminho de uma chamada é `main.js`, depois `cli.js`, depois `rede.js`, depois `estruturas/`.
 
 ## 3. Escolhas e porquês
 
-**Função de hash.** Hash polinomial com a regra de Horner: `h = (h * 131 + código do caractere) % 4093`, percorrendo o `@usuario`. Cada posição tem um peso diferente, então "@ab" e "@ba" dão hashes diferentes. O `%` a cada passo evita números grandes.
+Função de hash. Hash polinomial com a regra de Horner: `h = (h * 131 + código do caractere) % 4093`, percorrendo o `@usuario`. Cada posição tem um peso diferente, então "@ab" e "@ba" dão hashes diferentes. O `%` a cada passo evita números grandes.
 
-**Colisões e tamanho da tabela.** Uso encadeamento: cada posição guarda uma lista encadeada com as chaves que caem ali. A tabela tem 4093 posições, que é um número primo, e o fator de carga com 2000 usuários fica em 0,49. Medido nos dados: 1597 posições ocupadas, 403 colisões e maior cadeia com 5 elementos.
+Colisões e tamanho da tabela. Uso encadeamento: cada posição guarda uma lista encadeada com as chaves que caem ali. A tabela tem 4093 posições, que é um número primo, e o fator de carga com 2000 usuários fica em 0,49. Medido nos dados: 1597 posições ocupadas, 403 colisões e maior cadeia com 5 elementos.
+Por que AVL e não lista ordenada. Numa lista encadeada ordenada, inserir e achar o início do intervalo custam O(n). Num vetor ordenado a busca é rápida, mas inserir mantendo a ordem custa O(n). Uma árvore de busca comum pode virar uma lista se as datas chegarem em ordem. A AVL mantém a altura em O(log n) com rotações. Cada nó guarda uma data e a lista de posts dela (20000 posts viram 669 nós). A consulta por intervalo só desce pelos ramos que podem ter datas do intervalo.
 
-**Por que AVL e não lista ordenada.** Numa lista encadeada ordenada, inserir e achar o início do intervalo custam O(n). Num vetor ordenado a busca é rápida, mas inserir mantendo a ordem custa O(n). Uma árvore de busca comum pode virar uma lista se as datas chegarem em ordem. A AVL mantém a altura em O(log n) com rotações. Cada nó guarda uma data e a lista de posts dela (20000 posts viram 669 nós). A consulta por intervalo só desce pelos ramos que podem ter datas do intervalo.
+Heap de mínimo no top-k. Para os k maiores, uso uma heap de mínimo de tamanho k. A raiz é o pior dos k escolhidos até agora. Para cada elemento, se a heap ainda não tem k itens, insiro. Senão, comparo com a raiz: se o elemento for melhor, ele troca de lugar com a raiz, e se não for, é descartado. Assim só guardo k elementos (memória O(k)) e o custo total é O(n log k), em vez de O(n log n) para ordenar tudo. A mesma ideia é usada no `sugerir`.
 
-**Heap de mínimo no top-k.** Para os k maiores, uso uma heap de mínimo de tamanho k. A raiz é o pior dos k escolhidos até agora. Para cada elemento, se a heap ainda não tem k itens, insiro. Senão, comparo com a raiz: se o elemento for melhor, ele troca de lugar com a raiz, e se não for, é descartado. Assim só guardo k elementos (memória O(k)) e o custo total é O(n log k), em vez de O(n log n) para ordenar tudo. A mesma ideia é usada no `sugerir`.
+Por que Merge Sort. Ele é O(n log n) em todos os casos (o Quick Sort tem pior caso O(n^2)) e é estável. O desempate por `@usuario` está dentro do comparador, então a ordem final fica correta de qualquer forma.
 
-**Por que Merge Sort.** Ele é O(n log n) em todos os casos (o Quick Sort tem pior caso O(n^2)) e é estável. O desempate por `@usuario` está dentro do comparador, então a ordem final fica correta de qualquer forma.
+Representação do grafo. Listas de adjacência, uma de saída (quem o usuário segue) e uma de entrada (quem segue o usuário). A rede é esparsa (15000 arestas), então isso gasta muito menos espaço que uma matriz de 2000 x 2000. As duas listas dão o número de seguidos e de seguidores em O(1) e permitem tratar o grafo como não dirigido nas comunidades.
 
-**Representação do grafo.** Listas de adjacência, uma de saída (quem o usuário segue) e uma de entrada (quem segue o usuário). A rede é esparsa (15000 arestas), então isso gasta muito menos espaço que uma matriz de 2000 x 2000. As duas listas dão o número de seguidos e de seguidores em O(1) e permitem tratar o grafo como não dirigido nas comunidades.
-
-## 4. Complexidade de cada comando
+ 4. Complexidade de cada comando
 
 U = usuários, C = conexões, P = posts, D = datas distintas, k = parâmetro, m = resultados devolvidos.
 
@@ -72,7 +62,7 @@ U = usuários, C = conexões, P = posts, D = datas distintas, k = parâmetro, m 
 | `top-curtidos` | O(P log k) | igual ao anterior, com os posts |
 | `ranking` | O(U log U) | Merge Sort de todos os usuários |
 
-## 5. Testes feitos manualmente
+ 5. Testes feitos manualmente
 
 Carga dos dados:
 
@@ -233,7 +223,7 @@ $ node js/main.js ranking --limite 3 --usuario @henrique_nascimento
 @henrique_nascimento está na posição 927 de 2000 (engajamento 30).
 ```
 
-## 6. Documentação da API de linha de comando
+6. Documentação da API de linha de comando
 
 A interface usa só `process.argv`, sem bibliotecas externas.
 
